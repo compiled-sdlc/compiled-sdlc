@@ -163,6 +163,53 @@ def test_audit_detects_a_missing_license(tmp_path):
     assert "FAIL  5." in result.stdout
 
 
+# Check 6 reads its patterns from an untracked file. The real patterns are
+# never in tracked content, this test included, so it uses a made-up name.
+MADE_UP_VENUE = "Quarterly Review of Zebra Engineering"
+
+
+def with_venue_patterns(repo: Path, *patterns: str) -> None:
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / "docs" / "venue-patterns.txt").write_text(
+        "# names the repository must not carry\n\n" + "\n".join(patterns) + "\n"
+    )
+
+
+def test_venue_check_is_skipped_without_a_pattern_file(tmp_path):
+    result = audit(make_repo(tmp_path))
+    assert result.returncode == 0, result.stdout
+    assert "skip  6." in result.stdout
+
+
+def test_venue_check_passes_when_nothing_matches(tmp_path):
+    repo = make_repo(tmp_path)
+    with_venue_patterns(repo, "zebra engineering")
+    result = audit(repo)
+    assert result.returncode == 0, result.stdout
+    assert "ok    6." in result.stdout
+
+
+def test_venue_check_detects_a_name_in_tracked_content(tmp_path):
+    repo = make_repo(tmp_path)
+    with_venue_patterns(repo, "zebra[ -]engineering")
+    (repo / "notes.txt").write_text(f"Prepared for the {MADE_UP_VENUE}.\n")
+    commit(repo, "add a note")
+    result = audit(repo)
+    assert result.returncode == 1
+    assert "FAIL  6." in result.stdout
+    assert "file: notes.txt" in result.stdout
+
+
+def test_venue_check_detects_a_name_in_a_commit_message(tmp_path):
+    repo = make_repo(tmp_path)
+    with_venue_patterns(repo, "zebra[ -]engineering")
+    (repo / "solver.py").write_text("x = 1\n")
+    commit(repo, f"format the solver for the {MADE_UP_VENUE}")
+    result = audit(repo)
+    assert result.returncode == 1
+    assert "commit: " in result.stdout
+
+
 def test_license_normalises_to_the_canonical_apache_text():
     """The tracked LICENSE differs from upstream only in its copyright line."""
     text = (REPO / "LICENSE").read_text()

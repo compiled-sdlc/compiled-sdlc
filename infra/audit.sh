@@ -3,6 +3,12 @@
 # Repository hygiene audit.
 #
 # Runs the four pre-push checks plus any project-specific assertions.
+#
+# Check 6 reads its patterns from an untracked file, docs/venue-patterns.txt
+# (one extended regular expression per line, matched case-insensitively; blank
+# lines and lines starting with # are ignored), so the names it keeps out of
+# the repository are not themselves in the repository. Without the file the
+# check reports that it was skipped.
 # Every check must produce no output; the script exits non-zero if any
 # check produces output, and prints the offending lines.
 #
@@ -45,6 +51,8 @@ copyright_placeholder='   Copyright [yyyy] [name of copyright owner]'
 # minted.
 ABSENT_PATTERNS=()
 PRESENT_PATTERNS=()
+
+VENUE_PATTERNS_FILE="docs/venue-patterns.txt"
 
 failures=0
 
@@ -102,6 +110,30 @@ run_check "4. clean working tree" \
 
 run_check "5. LICENSE matches the canonical Apache-2.0 text" \
     "license_integrity"
+
+# Tracked content, and the messages of commits not yet on origin/main (all
+# commits when there is no origin/main), against the untracked pattern file.
+venue_names() {
+    local patterns range
+    patterns="$(mktemp)"
+    grep -vE '^[[:space:]]*(#|$)' "${VENUE_PATTERNS_FILE}" > "${patterns}"
+    if [ -s "${patterns}" ]; then
+        git grep -ilE -f "${patterns}" -- . | sed 's/^/file: /'
+        if git rev-parse --verify -q origin/main > /dev/null; then
+            range="origin/main..HEAD"
+        else
+            range="HEAD"
+        fi
+        git log --format='%h %s%n%b' "${range}" | grep -iE -f "${patterns}" | sed 's/^/commit: /'
+    fi
+    rm -f "${patterns}"
+}
+
+if [ -f "${VENUE_PATTERNS_FILE}" ]; then
+    run_check "6. no venue names in tracked content or unpushed commit messages" "venue_names"
+else
+    printf 'skip  6. no venue names (no %s)\n' "${VENUE_PATTERNS_FILE}"
+fi
 
 for pattern in ${ABSENT_PATTERNS+"${ABSENT_PATTERNS[@]}"}; do
     run_check "absent: ${pattern}" "git grep -ilE '${pattern}' -- . ':!infra/audit.sh'"

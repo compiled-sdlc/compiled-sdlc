@@ -5,7 +5,7 @@ UV ?= uv
 
 .DEFAULT_GOAL := all
 .PHONY: all help setup scaffold lint fmt test audit install-hook \
-        schemas bench-setup bench-status bench-validate calibrate bench bench-plan smoke stack-start stack-stop stack-status eval project manuscript manuscript-budget clean
+        schemas bench-setup bench-status bench-validate calibrate bench bench-plan smoke stack-start stack-stop stack-status eval project numbers clean
 
 all: lint test audit
 
@@ -33,8 +33,7 @@ help:
 	@echo "stack-start   run the target application locally as folder-local processes"
 	@echo "stack-stop    stop it;  stack-status  report on each service"
 	@echo "eval          regenerate every metric and figure from runs/"
-	@echo "manuscript    regenerate its numbers and build the PDF"
-	@echo "manuscript-budget  count the manuscript against its word budget"
+	@echo "numbers       write the paper's numbers as LaTeX macros from the evaluation summary"
 	@echo "clean         remove caches and build state"
 
 setup:
@@ -129,11 +128,12 @@ eval:
 project:
 	@$(UV) run python -m eval.projection $(PROJECT_FLAGS)
 
-manuscript:
-	@bash infra/build_manuscript.sh $(MANUSCRIPT_FLAGS)
+# Every number the paper quotes, as a LaTeX macro, from data/eval-summary.json
+# and the lock files. Run make eval first.
+NUMBERS_OUT ?= data/numbers.tex
 
-manuscript-budget:
-	@$(UV) run python infra/wordcount.py manuscript/main.tex
+numbers:
+	@$(UV) run python -m eval.manuscript_numbers --output $(NUMBERS_OUT)
 
 clean:
 	rm -rf .pytest_cache .ruff_cache

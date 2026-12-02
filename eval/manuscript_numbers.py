@@ -1,4 +1,4 @@
-"""Turn the evaluation's output into LaTeX macros the manuscript uses.
+"""Turn the evaluation's output into LaTeX macros the paper uses.
 
 The manuscript must not contain a hand-typed measurement. Every figure it
 quotes is defined here as a macro, generated from the summary `make eval`
@@ -9,7 +9,7 @@ A run set that has not met the experiment's discipline is marked as a pilot in
 the macros themselves, so a table drawn from it carries the label whether or
 not the author remembered to add one.
 
-    python -m eval.manuscript_numbers --output manuscript/generated/numbers.tex
+    make numbers            (writes data/numbers.tex; NUMBERS_OUT=... to redirect)
 """
 
 import argparse
@@ -20,10 +20,10 @@ from eval import records as records_module
 from pipelines.common import locks
 from pipelines.common.changerequests import CHANGE_REQUEST_DIR
 
-DEFAULT_OUTPUT = locks.REPO_ROOT / "manuscript" / "generated" / "numbers.tex"
+DEFAULT_OUTPUT = locks.REPO_ROOT / "data" / "numbers.tex"
 
 HEADER = """\
-% Written by `make manuscript` from data/eval-summary.json and the lock files.
+% Written by `make numbers` from data/eval-summary.json and the lock files.
 % Do not edit: every number here is rewritten on each build, and a number that
 % is not here is one the evaluation did not produce.
 """
