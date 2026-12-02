@@ -45,16 +45,49 @@ PLACEHOLDERS = {
 }
 
 
+def recorded_roots(runs: Path) -> set[str]:
+    """The repository roots the runs were recorded under, read from the runs.
+
+    A checkout can move after its runs were made; the transcripts still carry
+    the root they ran in. Each transcript opens with the executor's init event,
+    whose working directory is `<root>/runs/<cell>/workspace` (archived cells
+    keep the path they ran at), so the root is everything before the last
+    `/runs/`. Nothing here comes from a path written in a tracked file.
+    """
+    roots = set()
+    for transcript in runs.rglob("transcript.jsonl"):
+        with transcript.open(errors="replace") as lines:
+            for line in lines:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(event, dict) or event.get("subtype") != "init":
+                    continue
+                cwd = event.get("cwd") or ""
+                cell = transcript.parent.name
+                if "/runs/" in cwd and cwd.endswith(f"/{cell}/workspace"):
+                    roots.add(cwd.rsplit("/runs/", 1)[0])
+                break
+    return roots
+
+
+def repository_roots(runs: Path) -> list[str]:
+    """The current root and every recorded one, longest first."""
+    roots = recorded_roots(runs) | {str(locks.REPO_ROOT)}
+    return sorted(roots, key=len, reverse=True)
+
+
 def substitutions(runs: Path) -> list[tuple[re.Pattern, str]]:
     """Every rewrite, most specific first.
 
     Order matters: the repository path lives under the home directory, so it has
-    to be replaced before the home directory is.
+    to be replaced before the home directory is. Every root the runs were
+    recorded under is replaced, not only where the checkout is now.
     """
-    repo = str(locks.REPO_ROOT)
     user = getpass.getuser()
     rules: list[tuple[str, str]] = [
-        (re.escape(repo), PLACEHOLDERS["repo"]),
+        *((re.escape(root), PLACEHOLDERS["repo"]) for root in repository_roots(runs)),
         (r"/private/tmp/[A-Za-z0-9._/-]*", PLACEHOLDERS["tmp"]),
         (r"/(?:Users|home)/[A-Za-z0-9._-]+", PLACEHOLDERS["home"]),
         # Any remaining mention of the operator, e.g. in a shell prompt.
@@ -76,7 +109,7 @@ def sanitize(text: str, rules: list[tuple[re.Pattern, str]]) -> tuple[str, int]:
     return text, replacements
 
 
-def residue(text: str) -> list[str]:
+def residue(text: str, roots: list[str] | None = None) -> list[str]:
     """Anything left that should not reach a deposit.
 
     The placeholders are removed first: the substitute for an e-mail address is
@@ -88,7 +121,7 @@ def residue(text: str) -> list[str]:
     checks = {
         "absolute home path": r"/(?:Users|home)/[A-Za-z0-9._-]+",
         "operator username": re.escape(user),
-        "repository path": re.escape(str(locks.REPO_ROOT)),
+        "repository path": "|".join(re.escape(root) for root in roots or [str(locks.REPO_ROOT)]),
         "local hostname": r"\b[A-Za-z0-9-]+\.local\b",
         "e-mail address": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
         "private address": r"\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+\b",
@@ -103,6 +136,7 @@ def residue(text: str) -> list[str]:
 
 def walk(runs: Path, out: Path, check_only: bool) -> dict:
     rules = substitutions(runs)
+    roots = repository_roots(runs)
     counts = {"files": 0, "rewritten": 0, "replacements": 0, "copied": 0, "dirty": []}
     for source in sorted(runs.rglob("*")):
         if not source.is_file():
@@ -112,7 +146,7 @@ def walk(runs: Path, out: Path, check_only: bool) -> dict:
         if source.suffix.lower() in TEXT_SUFFIXES:
             text = source.read_text(errors="replace")
             cleaned, replaced = sanitize(text, rules)
-            left = residue(cleaned)
+            left = residue(cleaned, roots)
             if left:
                 counts["dirty"].append((str(source.relative_to(runs)), left))
             if replaced:
