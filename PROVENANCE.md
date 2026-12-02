@@ -1,8 +1,8 @@
 # Provenance
 
 What produced every number in the paper, and how to produce it again. Nothing
-reported is transcribed by hand: each figure in the manuscript resolves through
-a macro generated from `data/eval-summary.json`, which is itself computed from
+reported is transcribed by hand: each figure in the paper resolves through a
+macro generated from `data/eval-summary.json`, which is itself computed from
 the run records and nothing else.
 
 ## Experiments to outputs
@@ -18,8 +18,7 @@ the run records and nothing else.
 | `figures/*.png` | `make eval` | `runs/` only |
 | `data/review/` (packet, key, timings) | `make review-sample`, `review-start/-stop` | `runs/` |
 | `data/review-times.json` | `make review-ingest` | `data/review/` |
-| `manuscript/generated/numbers.tex` | `make manuscript` | `data/eval-summary.json`, the lock files |
-| `manuscript/main.pdf` | `make manuscript` | the above |
+| `data/numbers.tex` | `make numbers` | `data/eval-summary.json`, the lock files |
 
 `make eval` reads the run records and nothing else — not the IR bundles a run
 left beside them, not anything held in memory while it ran. Delete `data/` and
@@ -37,7 +36,7 @@ make bench BENCH_FLAGS="--seeds 3"                     # the run matrix (billed)
 make eval                      # every metric and figure
 make review-sample REVIEW_FLAGS="--change-requests 6"  # the concealed review packet
 make review-ingest             # per-protocol review medians
-make manuscript                # regenerate numbers, build the PDF, count words
+make numbers                   # every number the paper quotes, as LaTeX macros
 make audit                     # the repository hygiene checks
 ```
 
