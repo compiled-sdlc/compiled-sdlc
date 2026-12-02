@@ -110,6 +110,36 @@ def test_every_figure_carries_the_label(tmp_path):
         assert path.exists() and path.stat().st_size > 1000
 
 
+def test_the_figures_say_per_run_for_per_run_data(tmp_path, monkeypatch):
+    """Both figures plot per-run quantities, and every label must say so.
+
+    The Pareto figure once plotted mean model cost per run under an axis that
+    read "per verified run", with "/cell" in the legend.
+    """
+    from matplotlib.figure import Figure
+
+    captured = []
+    monkeypatch.setattr(Figure, "savefig", lambda self, *args, **kwargs: captured.append(self))
+    run_set = a_run_set(a_record(arm="baseline", cost=0.1), a_record(arm="lcir", cost=0.4))
+    figures_module.write_all(metrics.summarise(run_set), run_set.label, tmp_path)
+    assert len(captured) == 2
+
+    texts = []
+    for figure in captured:
+        if figure._suptitle is not None:
+            texts.append(figure._suptitle.get_text())
+        for axes in figure.axes:
+            texts += [axes.get_xlabel(), axes.get_ylabel(), axes.get_title()]
+            legend = axes.get_legend()
+            if legend is not None:
+                texts += [text.get_text() for text in legend.get_texts()]
+    pareto_axes = captured[0].axes[0]
+    assert pareto_axes.get_xlabel().startswith("mean model cost per run (USD)")
+    assert any("/run" in text for text in texts)
+    assert not [text for text in texts if "cell" in text.lower()]
+    assert not [text for text in texts if "per verified run" in text]
+
+
 def test_the_figures_are_regenerated_not_kept(tmp_path):
     run_set = a_run_set(a_record(arm="baseline"))
     summaries = metrics.summarise(run_set)

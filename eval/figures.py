@@ -31,11 +31,11 @@ ARM_COLOURS = {
 DEFAULT_COLOUR = "#666666"
 
 PANELS = (
-    ("cost_usd", "cost per cell (USD)"),
-    ("total_tokens", "tokens per cell"),
-    ("reasoning_tokens", "reasoning tokens per cell"),
-    ("turns", "turns per cell"),
-    ("wall_time_seconds", "wall time per cell (s)"),
+    ("cost_usd", "cost per run (USD)"),
+    ("total_tokens", "tokens per run"),
+    ("reasoning_tokens", "reasoning tokens per run"),
+    ("turns", "turns per run"),
+    ("wall_time_seconds", "wall time per run (s)"),
 )
 
 
@@ -106,12 +106,12 @@ def pareto(
             capsize=3,
             alpha=0.9,
             label=(
-                f"{name} — ${centre:.2f}/cell, {rate:.0%} verified"
+                f"{name} — ${centre:.2f}/run, {rate:.0%} verified"
                 + (" (frontier)" if on_frontier else "")
             ),
         )
 
-    axes.set_xlabel("mean model cost per verified run (USD); bars are 95% bootstrap intervals")
+    axes.set_xlabel("mean model cost per run (USD); bars are 95% bootstrap intervals")
     axes.set_ylabel("verified success rate; bars are 95% bootstrap intervals")
     axes.set_ylim(-0.05, 1.08)
     axes.set_xlim(left=0)
@@ -173,7 +173,7 @@ def distributions(summaries: list[ArmSummary], label: str, directory: Path = FIG
         axes.spines["top"].set_visible(False)
         axes.spines["right"].set_visible(False)
 
-    figure.suptitle("Per-cell distributions by arm: median and interquartile range", fontsize=11)
+    figure.suptitle("Per-run distributions by arm: median and interquartile range", fontsize=11)
     _annotate(figure, label)
     figure.tight_layout(rect=(0, 0.04, 1, 0.96))
     path = directory / "distributions-by-arm.png"
