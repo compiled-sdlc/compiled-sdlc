@@ -140,6 +140,50 @@ def test_the_pinned_apparatus_is_read_from_the_lock_files():
     assert found["budgetCost"] == f"{locks.executor()['budget']['max_cost_usd']:.2f}"
 
 
+def test_the_application_is_named_from_its_pin():
+    generated = macros(a_summary())
+    pin = locks.target()
+    assert generated["pinRepository"] == pin["target"]["repository"].removesuffix(".git")
+    assert not generated["pinRepository"].endswith(".git")
+    assert generated["pinVersion"] == pin["build"]["version"]
+
+
+def test_the_set_aside_runs_and_their_totals_are_generated():
+    summary = a_summary(set_aside={"voided": 24, "discarded": 4, "pilot": 40})
+    generated = macros(summary)
+    analysed = summary["cells"]
+    assert generated["runVoided"] == "24"
+    assert generated["runDiscardedWord"] == "Four"
+    assert generated["runPilotWord"] == "Forty"
+    assert generated["runExecutedMatrix"] == str(analysed + 24)
+    assert generated["runExecutedAll"] == str(analysed + 24 + 4 + 40)
+
+
+def test_counts_are_spelled_below_a_hundred():
+    assert manuscript_numbers.spelled(6) == "Six"
+    assert manuscript_numbers.spelled(17) == "Seventeen"
+    assert manuscript_numbers.spelled(40) == "Forty"
+    assert manuscript_numbers.spelled(42) == "Forty-two"
+    assert manuscript_numbers.spelled(308) == "308"
+
+
+def test_the_run_window_dates_the_apparatus():
+    summary = a_summary(
+        run_window={
+            "first_started": "2026-08-29T01:59:08Z",
+            "last_finished": "2026-08-30T00:42:04Z",
+        }
+    )
+    generated = macros(summary)
+    assert generated["runFirstDay"] == "2026-08-29"
+    assert generated["runLastDay"] == "2026-08-30"
+
+
+def test_a_summary_without_a_run_window_dates_nothing():
+    generated = macros(a_summary())
+    assert "runFirstDay" not in generated and "runLastDay" not in generated
+
+
 def test_the_cost_ratios_are_derived_not_typed():
     found = macros(a_summary())
     assert found["irPremium"] == "3.0", "0.30 against 0.10"

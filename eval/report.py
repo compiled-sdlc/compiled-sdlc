@@ -391,6 +391,20 @@ def bootstrap_block(run_set: records_module.RunSet) -> dict:
     }
 
 
+def run_window(run_set: records_module.RunSet) -> dict:
+    """When the analysed runs were made: first start and last finish, UTC.
+
+    The paper dates its apparatus by this, because the pinned model and executor
+    are superseded over time and a reader needs to know when they were current.
+    """
+    started = [record["started_at"] for record in run_set.records if record.get("started_at")]
+    finished = [record["finished_at"] for record in run_set.records if record.get("finished_at")]
+    return {
+        "first_started": min(started) if started else None,
+        "last_finished": max(finished) if finished else None,
+    }
+
+
 def build(run_set: records_module.RunSet, **options) -> dict:
     """Everything the report says, as data."""
     summaries = metrics.summarise(run_set, **options)
@@ -406,6 +420,7 @@ def build(run_set: records_module.RunSet, **options) -> dict:
         "change_requests": list(run_set.change_requests),
         "seeds": run_set.seeds,
         "pricing_captured_on": locks.pricing()["captured_on"],
+        "run_window": run_window(run_set),
         "pareto_frontier": metrics.pareto_frontier(summaries),
         "bundle_assembly_failures": governance.assembly_taxonomy(run_set),
         "review": review_block(run_set, options),
@@ -499,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     print("  frontier: a protocol on it may still be inseparable from one that is not.")
 
     summary = build(run_set, **options)
+    summary["set_aside"] = records_module.set_aside(arguments.runs)
     written = records_module.write_json(arguments.summary, summary)
     print(f"\n\nwrote {written}")
     if not arguments.no_figures:

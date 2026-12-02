@@ -162,6 +162,24 @@ def test_the_report_is_built_from_the_records_alone(a_small_run):
     assert [entry["arm"] for entry in built["governance"]] == ["baseline", "lcir"]
 
 
+def test_the_run_window_spans_the_records(a_small_run):
+    run_set = records_module.load(a_small_run)
+    window = report.build(run_set)["run_window"]
+    started = [record["started_at"] for record in run_set.records if record.get("started_at")]
+    finished = [record["finished_at"] for record in run_set.records if record.get("finished_at")]
+    assert window["first_started"] == (min(started) if started else None)
+    assert window["last_finished"] == (max(finished) if finished else None)
+
+
+def test_set_aside_runs_are_counted_by_directory(tmp_path):
+    for kind, name in records_module.SET_ASIDE.items():
+        for index in range({"voided": 2, "discarded": 1, "pilot": 3}[kind]):
+            cell = tmp_path / name / f"cell{index}"
+            cell.mkdir(parents=True)
+            (cell / "record.json").write_text("{}")
+    assert records_module.set_aside(tmp_path) == {"voided": 2, "discarded": 1, "pilot": 3}
+
+
 def test_the_summary_is_written_as_json(a_small_run, capsys):
     destination = a_small_run / "out" / "summary.json"
     report.main(["--runs", str(a_small_run), "--no-figures", "--summary", str(destination)])

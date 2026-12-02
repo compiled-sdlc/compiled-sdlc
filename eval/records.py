@@ -35,6 +35,15 @@ PROTOCOL = {
     "lcir": "typed-plan",
 }
 
+#: Runs executed but kept out of the analysed matrix, each in its own directory
+#: under runs/ with the reason it is there. The deposit's ledger reads the same
+#: directories.
+SET_ASIDE = {
+    "voided": "void-cross-service-prompt",
+    "discarded": "defective-cr109-check",
+    "pilot": "pilot-revision-1",
+}
+
 #: Repetitions of a cell are independent re-runs under identical conditions.
 #: Nothing in the harness passes a sampling seed to the model; the field is
 #: named `seed` in the records and means the repetition index.
@@ -126,6 +135,15 @@ def load(runs_directory: Path | None = None) -> RunSet:
     return RunSet(
         records=tuple(sorted(records, key=lambda r: (r["change_request"], r["arm"], r["seed"])))
     )
+
+
+def set_aside(runs_directory: Path | None = None) -> dict[str, int]:
+    """How many executed runs sit in each set-aside directory."""
+    directory = runs_directory or RUNS_DIR
+    return {
+        kind: len(list((directory / name).glob("*/record.json")))
+        for kind, name in SET_ASIDE.items()
+    }
 
 
 def load_index(runs_directory: Path | None = None) -> list[dict]:

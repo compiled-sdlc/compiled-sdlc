@@ -71,9 +71,59 @@ NUMBER_WORDS = {
 }
 
 
+TENS = {
+    2: "Twenty",
+    3: "Thirty",
+    4: "Forty",
+    5: "Fifty",
+    6: "Sixty",
+    7: "Seventy",
+    8: "Eighty",
+    9: "Ninety",
+}
+TEENS = {
+    13: "Thirteen",
+    14: "Fourteen",
+    15: "Fifteen",
+    16: "Sixteen",
+    17: "Seventeen",
+    18: "Eighteen",
+    19: "Nineteen",
+}
+
+
 def spelled(value: int) -> str:
-    """A small count as a capitalised word, or the digits when it is large."""
-    return NUMBER_WORDS.get(int(value), str(int(value)))
+    """A count below a hundred as a capitalised word, or the digits above it."""
+    value = int(value)
+    if value in NUMBER_WORDS:
+        return NUMBER_WORDS[value]
+    if value in TEENS:
+        return TEENS[value]
+    if 20 <= value < 100:
+        tens, units = divmod(value, 10)
+        return TENS[tens] + ("" if units == 0 else "-" + NUMBER_WORDS[units].lower())
+    return str(value)
+
+
+def set_aside_macros(summary: dict) -> list[str]:
+    """Runs executed outside the analysed matrix, and the totals they make.
+
+    Absent from summaries written before the set-aside directories were counted.
+    """
+    counts = summary.get("set_aside")
+    if not counts:
+        return []
+    voided, discarded, pilot = counts["voided"], counts["discarded"], counts["pilot"]
+    analysed = summary["cells"]
+    return [
+        macro("runVoided", str(voided)),
+        macro("runDiscarded", str(discarded)),
+        macro("runDiscardedWord", spelled(discarded)),
+        macro("runPilot", str(pilot)),
+        macro("runPilotWord", spelled(pilot)),
+        macro("runExecutedMatrix", str(analysed + voided)),
+        macro("runExecutedAll", str(analysed + voided + discarded + pilot)),
+    ]
 
 
 def whole(value: float | None) -> str:
@@ -86,6 +136,14 @@ def fraction(value: float | None, state: str = "") -> str:
             state, "\\todo{not measured}"
         )
     return f"{value:.2f}"
+
+
+def run_window_macros(window: dict) -> list[str]:
+    """The first and last day of the analysed runs, when the summary has them."""
+    first, last = window.get("first_started"), window.get("last_finished")
+    if not first or not last:
+        return []
+    return [macro("runFirstDay", first[:10]), macro("runLastDay", last[:10])]
 
 
 def build(summary: dict) -> list[str]:
@@ -101,6 +159,11 @@ def build(summary: dict) -> list[str]:
         "% --- what the experiment is pinned to ---",
         macro("pinTarget", target["target"]["name"].replace("_", "\\_")),
         macro("pinCommit", target["target"]["commit"][:12]),
+        # Where the application lives upstream and which release the pin is,
+        # so the paper can name what was tested. The URL is given as a page a
+        # reader can open, without the clone suffix.
+        macro("pinRepository", target["target"]["repository"].removesuffix(".git")),
+        macro("pinVersion", target["build"]["version"]),
         macro("pinDate", target["target"]["commit_date"][:10]),
         macro("pinModel", executor["model"]["id"]),
         # The executor bills a second, smaller model for its own internal calls;
@@ -126,6 +189,10 @@ def build(summary: dict) -> list[str]:
         macro("runChangeRequests", str(len(summary["change_requests"]))),
         macro("runArms", str(len(summary["arms"]))),
         macro("runFrontier", ", ".join(summary["pareto_frontier"]).replace("_", "\\_")),
+        # When the runs were made, by UTC calendar day, so the paper can date
+        # its apparatus. Absent from summaries written before it was recorded.
+        *run_window_macros(summary.get("run_window") or {}),
+        *set_aside_macros(summary),
         "",
         "% --- success-adjusted lifecycle cost, per arm ---",
     ]
